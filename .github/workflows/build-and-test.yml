@@ -54,7 +54,9 @@ jobs:
 
   examples_playwright_tests:
     name: 🎭 Run Playwright tests for examples
-    runs-on: ubuntu-latest
+    # Pinned because ubuntu-latest moved to 26.04, which the Playwright versions used by the
+    # examples can't install browsers on. Move back to ubuntu-latest once Playwright supports it.
+    runs-on: ubuntu-24.04
     needs: find_examples
     permissions:
       contents: read
