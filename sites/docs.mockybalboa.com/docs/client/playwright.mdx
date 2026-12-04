@@ -216,6 +216,10 @@ Extending globally with `extendTest`:
           port: 1234,
           // Custom timeout for waiting on requests from the server
           timeout: 10000,
+          // Custom client identifier, e.g. to correlate server logs with tests. It must be unique across
+          // concurrently running tests and only contain printable ASCII characters
+          clientIdentifier: (testInfo) =>
+            `${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`,
         });
         ```
   </TabItem>
@@ -231,6 +235,10 @@ Extending globally with `extendTest`:
         port: 1234,
         // Custom timeout for waiting on requests from the server
         timeout: 10000,
+        // Custom client identifier, e.g. to correlate server logs with tests. It must be unique across
+        // concurrently running tests and only contain printable ASCII characters
+        clientIdentifier: (testInfo) =>
+          `${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`,
       });
       ```
   </TabItem>
