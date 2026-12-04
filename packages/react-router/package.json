@@ -60,7 +60,7 @@
     "jiti": "^2.5.1"
   },
   "peerDependencies": {
-    "@react-router/express": ">=7.0.0"
+    "@react-router/express": "^7.0.0 || ^8.0.0"
   },
   "devDependencies": {
     "@swc/cli": "catalog:",

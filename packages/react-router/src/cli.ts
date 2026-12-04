@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import {
   createCommand,
@@ -44,10 +45,12 @@ const main = async () => {
     ["server/index"],
   );
 
+  // Resolve the adapter from the application rather than this package, so the version matching the
+  // application's React Router major version is used
   const { createRequestHandler } = await jiti.import<{
     createRequestHandler: CreateRequestHandler;
   }>("@react-router/express", {
-    parentURL: `file://${path.resolve(process.cwd(), "package.json")}`,
+    parentURL: pathToFileURL(path.resolve(process.cwd(), "package.json")).href,
   });
 
   const app = createExpressServer();
