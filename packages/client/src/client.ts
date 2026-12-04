@@ -102,7 +102,9 @@ export interface ConnectOptions {
    */
   timeout?: number;
   /**
-   * Custom function to generate the client identifier. By default, a random UUID is generated for each client instance. The client identifier is used by the server to identify messages from different clients and enable parallel mocking.
+   * Custom function to generate the client identifier. By default, a random UUID is generated for each client instance. The client identifier is used by the server to route requests to the right client, enabling parallel mocking.
+   *
+   * The identifier must be unique across all clients connected at the same time, and is sent as an HTTP header so must only contain printable ASCII characters.
    *
    * @returns A string to be used as the client identifier
    */
@@ -175,6 +177,12 @@ export class Client {
 
   constructor({ clientIdentifier }: ConnectOptions = {}) {
     this.clientIdentifier = clientIdentifier ? clientIdentifier() : uuid();
+    // The identifier is sent as an HTTP header, so fail early with a clear error rather than when the header is set
+    if (!/^[\x20-\x7E]+$/.test(this.clientIdentifier)) {
+      throw new Error(
+        `Invalid client identifier "${this.clientIdentifier}". It must be a non-empty string of printable ASCII characters as it's sent as an HTTP header.`,
+      );
+    }
     this.onMessage = this.onMessage.bind(this);
     this.onRequest = this.onRequest.bind(this);
 

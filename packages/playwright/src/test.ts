@@ -15,13 +15,14 @@ export interface MockyPlaywrightTest {
    */
   mockyConnectOptions: Omit<ConnectOptions, "clientIdentifier"> & {
     /**
-     * Custom function to generate the client identifier. By default, a random UUID is generated for each client instance. The client identifier is used by the server to identify messages from different clients and enable parallel mocking.
+     * Custom function to generate the client identifier from the test info. By default, a random UUID is generated for each client instance. The client identifier is used by the server to route requests to the right client, enabling parallel mocking.
+     *
+     * The identifier must be unique across all tests running at the same time, and is sent as an HTTP header so must only contain printable ASCII characters. `testInfo.testId` alone is not unique when using `--repeat-each`, combine it with `testInfo.repeatEachIndex` and `testInfo.retry`.
      *
      * @returns A string to be used as the client identifier
      */
     clientIdentifier?: (testInfo: TestInfo) => string;
   };
-  
 }
 
 // Type helpers for extracting generics from the TestType
@@ -42,14 +43,17 @@ export const extendTest = <TBaseTest extends typeof base>(
 ) =>
   baseTest.extend<MockyPlaywrightTest>({
     mockyConnectOptions: { ...mockyConnectOptions },
-    mocky: async ({ context, mockyConnectOptions: {clientIdentifier, ..._mockyConnectOptions} }, use, testInfo) => {
-      const mockyConnectOptions: ConnectOptions = typeof clientIdentifier === "function" && clientIdentifier ? {
-        ..._mockyConnectOptions,
-        clientIdentifier: () => clientIdentifier?.(testInfo),
-      } : _mockyConnectOptions;
-
-      const mocky = await createClient(context, mockyConnectOptions);
-      
+    mocky: async (
+      { context, mockyConnectOptions: { clientIdentifier, ...connectOptions } },
+      use,
+      testInfo,
+    ) => {
+      const mocky = await createClient(context, {
+        ...connectOptions,
+        ...(clientIdentifier && {
+          clientIdentifier: () => clientIdentifier(testInfo),
+        }),
+      });
       await use(mocky);
     },
   }) as unknown as TestType<
