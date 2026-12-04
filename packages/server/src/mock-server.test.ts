@@ -313,7 +313,7 @@ describe("mock server outbound http requests", () => {
               payload: {
                 id: expect.any(String),
                 message: expect.stringMatching(
-                  /^ENOENT: no such file or directory, stat '.*?packages\/server\/src\/test\/mock-data\.doesntexist\.json'$/,
+                  /^ENOENT: no such file or directory, stat '.*?packages[\\/]server[\\/]src[\\/]test[\\/]mock-data\.doesntexist\.json'$/,
                 ),
               },
             }),
