@@ -216,6 +216,8 @@ Extending globally with `extendTest`:
           port: 1234,
           // Custom timeout for waiting on requests from the server
           timeout: 10000,
+          // Custom timeout for the server to acknowledge each mocked response
+          ackTimeout: 5000,
         });
         ```
   </TabItem>
@@ -231,6 +233,8 @@ Extending globally with `extendTest`:
         port: 1234,
         // Custom timeout for waiting on requests from the server
         timeout: 10000,
+        // Custom timeout for the server to acknowledge each mocked response
+        ackTimeout: 5000,
       });
       ```
   </TabItem>
