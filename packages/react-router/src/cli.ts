@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createJiti } from "jiti";
 import {
   createCommand,
   createExpressServer,
@@ -9,11 +11,16 @@ import {
   startServers,
   express,
 } from "@mocky-balboa/cli-utils";
-import { createRequestHandler } from "@react-router/express";
 
 interface CLIOptions {
   distDir: string;
 }
+
+type CreateRequestHandler = (options: { build: unknown }) => (
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+) => Promise<void>;
 
 const DefaultDistDir = "build";
 
@@ -28,6 +35,8 @@ cli.argument(
   DefaultDistDir,
 );
 
+const jiti = createJiti(import.meta.url);
+
 const main = async () => {
   const cliOptions = parseCLIOptions<CLIOptions>(cli);
   const { distDir = DefaultDistDir } = cliOptions;
@@ -35,6 +44,14 @@ const main = async () => {
     path.resolve(process.cwd(), distDir),
     ["server/index"],
   );
+
+  // Resolve the adapter from the application rather than this package, so the version matching the
+  // application's React Router major version is used
+  const { createRequestHandler } = await jiti.import<{
+    createRequestHandler: CreateRequestHandler;
+  }>("@react-router/express", {
+    parentURL: pathToFileURL(path.resolve(process.cwd(), "package.json")).href,
+  });
 
   const app = createExpressServer();
   app.use("/assets", express.static(`${distDir}/client/assets`));

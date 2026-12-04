@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@mocky-balboa/react-router": "workspace:*",
+    "@react-router/express": "^7.8.2",
     "@react-router/node": "^7.7.1",
     "@react-router/serve": "^7.7.1",
     "isbot": "^5.1.27",
