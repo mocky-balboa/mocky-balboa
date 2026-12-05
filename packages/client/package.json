@@ -54,7 +54,7 @@
     "@mocky-balboa/logger": "workspace:*",
     "@mocky-balboa/shared-config": "workspace:*",
     "@mocky-balboa/websocket-messages": "workspace:*",
-    "minimatch": "^10.0.3",
+    "minimatch": "^11.0.10",
     "uuid": "catalog:",
     "isomorphic-ws": "^5.0.0"
   },
