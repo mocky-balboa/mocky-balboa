@@ -30,7 +30,7 @@
   },
   "scripts": {
     "build:esm": "swc src --out-dir dist/esm -C module.type=es6 --strip-leading-paths",
-    "build:cjs": "swc src --out-dir dist/cjs -C module.type=commonjs --strip-leading-paths --out-file-extension cjs",
+    "build:cjs": "swc src --out-dir dist/cjs -C module.type=commonjs -C module.ignoreDynamic=true --strip-leading-paths --out-file-extension cjs",
     "build": "pnpm clean && pnpm run build:esm && pnpm run build:cjs && pnpm run build:types && pnpm run post:build",
     "build:types": "tsc --emitDeclarationOnly --project tsconfig.types.json",
     "build:watch": "concurrently \"pnpm run build:esm --watch\" \"pnpm run build:cjs --watch\" \"pnpm run build:types --watch\" \"pnpm run post:build:watch\"",
