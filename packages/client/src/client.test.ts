@@ -24,6 +24,13 @@ import {
   startWebSocketServer,
   waitForAckIdle,
 } from "./test/utils.js";
+import { waitForAck } from "./utils.js";
+
+// Spy on waitForAck while keeping its real behaviour, to assert on the timeouts the client uses
+vi.mock("./utils.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./utils.js")>();
+  return { ...original, waitForAck: vi.fn(original.waitForAck) };
+});
 
 describe("Client", () => {
   describe("connecting to the server", () => {
@@ -79,6 +86,72 @@ describe("Client", () => {
     test("disconnecting a client not connected throws a `Client is not connected` error", () => {
       const client = new Client();
       expect(() => client.disconnect()).toThrowError("Client is not connected");
+    });
+  });
+
+  describe("acknowledgement timeout for responses", () => {
+    let wss: WebSocketServer;
+    let serverWs: WebSocket;
+    let port: number;
+
+    beforeEach(async () => {
+      ({ wss, port } = await startWebSocketServer());
+
+      wss.on("connection", (ws) => {
+        serverWs = ws;
+        ws.on("message", (message: RawData) => {
+          const parsedMessage = parseMessage(message.toString());
+          if (parsedMessage.type !== MessageType.ACK) {
+            ws.send(
+              new Message(
+                MessageType.ACK,
+                {},
+                parsedMessage.messageId,
+              ).toString(),
+            );
+          }
+        });
+      });
+    });
+
+    afterEach(async () => {
+      await closeWebSocketServer(wss);
+      vi.mocked(waitForAck).mockClear();
+    });
+
+    const sendRequestAndGetResponseAckTimeout = async (client: Client) => {
+      client.route("**/endpoint", (route) => route.fulfill({ status: 200 }));
+
+      const requestMessage = new Message(MessageType.REQUEST, {
+        id: "request-id",
+        request: {
+          method: "GET",
+          url: "http://example.com/endpoint",
+          headers: {},
+        },
+      });
+
+      vi.mocked(waitForAck).mockClear();
+      const idlePromise = waitForAckIdle(serverWs);
+      serverWs.send(requestMessage.toString());
+      await idlePromise;
+
+      expect(waitForAck).toHaveBeenCalledTimes(1);
+      return vi.mocked(waitForAck).mock.calls[0]?.[2];
+    };
+
+    test("defaults to 2000ms", async () => {
+      const client = new Client();
+      await client.connect({ port, timeout: 200 });
+
+      expect(await sendRequestAndGetResponseAckTimeout(client)).toBe(2000);
+    });
+
+    test("uses the ackTimeout passed when connecting", async () => {
+      const client = new Client();
+      await client.connect({ port, timeout: 200, ackTimeout: 12345 });
+
+      expect(await sendRequestAndGetResponseAckTimeout(client)).toBe(12345);
     });
   });
 

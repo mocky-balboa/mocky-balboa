@@ -20,6 +20,9 @@ export const DefaultWebSocketServerTimeout = 5000;
 /** Default timeout duration in milliseconds for waiting on a request to be sent */
 export const DefaultWaitForRequestTimeout = 5000;
 
+/** Default timeout duration in milliseconds for the WebSocket server to acknowledge a response sent by the client */
+export const DefaultAckTimeout = 2000;
+
 /** Possible values for URL pattern matching */
 export type UrlMatcher =
   | string
@@ -101,6 +104,14 @@ export interface ConnectOptions {
    * @default {@link DefaultWebSocketServerTimeout}
    */
   timeout?: number;
+  /**
+   * Timeout duration in milliseconds for the WebSocket server to acknowledge each response sent by the client. Increase this if responses are timing out under load, for example when many server-side requests are mocked concurrently in CI.
+   *
+   * Note that the server also has its own timeout for receiving a response from the client, configured via the CLI `--timeout` option or `mockServerOptions.timeout` when calling `startServer`.
+   *
+   * @default {@link DefaultAckTimeout}
+   */
+  ackTimeout?: number;
 }
 
 /**
@@ -143,6 +154,8 @@ export class Client {
   > = new Map();
   /** Tracks whether an external client side route handler is attached */
   private externalClientSideRouteHandlerAttached = false;
+  /** Timeout duration in milliseconds for the WebSocket server to acknowledge a response sent by the client */
+  private ackTimeout: number = DefaultAckTimeout;
   /** Priority order for multiple matching handlers */
   private handlerPriority: HandlerPriority =
     HandlerPriority.FirstRegisteredWins;
@@ -258,7 +271,7 @@ export class Client {
         : undefined,
     });
 
-    const ackPromise = waitForAck(ws, message.messageId, 2000);
+    const ackPromise = waitForAck(ws, message.messageId, this.ackTimeout);
     ws.send(message.toString());
     await ackPromise;
   }
@@ -493,7 +506,9 @@ export class Client {
   async connect({
     port = DefaultWebSocketServerPort,
     timeout: timeoutDuration = DefaultWebSocketServerTimeout,
+    ackTimeout = DefaultAckTimeout,
   }: ConnectOptions) {
+    this.ackTimeout = ackTimeout;
     this._ws = new WebSocket(`ws://localhost:${port}`);
     const startTime = Date.now();
     await this.waitForConnection(this._ws, timeoutDuration);
