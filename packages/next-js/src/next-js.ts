@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { parse } from "node:url";
 import {
   createServer,
@@ -110,6 +111,29 @@ export type CreateNextServer<TWithConfig extends boolean = false> = (
 ) => NextWrapperServer;
 
 /**
+ * Builds the origin Next.js uses to send requests to itself.
+ * Next.js reads `__NEXT_PRIVATE_ORIGIN` from the server environment and falls
+ * back to the request host or an incorrect default when it is not set.
+ */
+const getAppOrigin = (
+  protocol: "http" | "https",
+  hostname: string,
+  port: number,
+) => {
+  let host = hostname;
+
+  if (host === "0.0.0.0") {
+    host = "localhost";
+  } else if (host === "::" || host === "[::]") {
+    host = "[::1]";
+  } else if (isIP(host) === 6) {
+    host = `[${host}]`;
+  }
+
+  return `${protocol}://${host}:${port}`;
+};
+
+/**
  * Creates a Next.js server programatically and uses the AsyncLocalStorage for client identity storage to run the handler with the trace of the client identity
  */
 const startNextJSServer = async (
@@ -117,7 +141,25 @@ const startNextJSServer = async (
   { dev, port, hostname, quiet }: RequiredNextOptions,
   certificate?: SelfSignedCertificate | undefined,
 ) => {
-  const app = createNextServer({ dev, quiet, customServer: true });
+  process.env.PORT = `${port}`;
+  process.env.__NEXT_PRIVATE_ORIGIN = getAppOrigin(
+    certificate ? "https" : "http",
+    hostname,
+    port,
+  );
+  if (certificate) {
+    process.env.__NEXT_EXPERIMENTAL_HTTPS = "1";
+  } else {
+    delete process.env.__NEXT_EXPERIMENTAL_HTTPS;
+  }
+
+  const app = createNextServer({
+    dev,
+    quiet,
+    hostname,
+    port,
+    customServer: true,
+  });
   const handle = app.getRequestHandler();
 
   await app.prepare();
