@@ -44,7 +44,7 @@ export const createClient = async (
   cy: Cypress.Chainable,
   options: ConnectOptions = {},
 ): Promise<Client> => {
-  const client = new Client();
+  const client = new Client(options);
 
   cy.intercept(
     /.*/,
