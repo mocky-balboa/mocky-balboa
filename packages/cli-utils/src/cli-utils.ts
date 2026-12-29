@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import http, { Server } from "node:http";
 import https from "node:https";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { Command } from "commander";
 import { DefaultWebSocketServerPort } from "@mocky-balboa/shared-config";
 import express from "express";
@@ -249,7 +250,9 @@ export const getServerEntryHandler = async (
     distDir,
     expectedRelativePaths,
   );
-  const handler = await import(astroServerEntry).then((mod) =>
+  // Absolute paths must be passed to import() as file URLs, otherwise Windows drive letters
+  // (e.g. C:\) are treated as URL schemes
+  const handler = await import(pathToFileURL(astroServerEntry).href).then((mod) =>
     exportName ? mod[exportName] : mod,
   );
   if (!handler) {

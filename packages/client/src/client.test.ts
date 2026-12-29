@@ -381,17 +381,22 @@ describe("Client", () => {
       // Send the request to the client
       serverWs.send(requestMessage.toString());
       await idlePromise;
+      // The matchers run sequentially with artificial delays, which on platforms with coarse timer
+      // resolution (e.g. Windows) can outlast the idle window, so wait for the last one explicitly
+      await vi.waitFor(() => expect(spies[3]).toHaveBeenCalled());
 
       expect(spies[2]).toHaveBeenCalled();
 
-      const spiesCallTimes = [
-        spies[0].mock.calls[0]?.[0],
-        spies[1].mock.calls[0]?.[0],
-        spies[3].mock.calls[0]?.[0],
+      // Compare invocation order rather than Date.now() timestamps, which can tie on platforms
+      // with coarse timer resolution (e.g. Windows)
+      const spiesCallOrder = [
+        spies[0].mock.invocationCallOrder[0],
+        spies[1].mock.invocationCallOrder[0],
+        spies[3].mock.invocationCallOrder[0],
       ];
 
-      expect(spiesCallTimes[0]).toBeLessThan(spiesCallTimes[1]);
-      expect(spiesCallTimes[1]).toBeLessThan(spiesCallTimes[2]);
+      expect(spiesCallOrder[0]).toBeLessThan(spiesCallOrder[1]!);
+      expect(spiesCallOrder[1]).toBeLessThan(spiesCallOrder[2]!);
 
       expect(mockResponseRegister).toHaveBeenCalledWith({
         type: MessageType.RESPONSE,
@@ -441,19 +446,20 @@ describe("Client", () => {
       const idlePromise = waitForAckIdle(serverWs);
       serverWs.send(requestMessage.toString());
       await idlePromise;
+      // Handlers run sequentially with artificial delays, so wait for the last one explicitly
+      await vi.waitFor(() => expect(spies[0]).toHaveBeenCalled());
 
       expect(spies[2]).toHaveBeenCalled();
       expect(spies[1]).toHaveBeenCalled();
-      expect(spies[0]).toHaveBeenCalled();
 
-      const spiesCallTimes = [
-        spies[0].mock.calls[0]?.[0],
-        spies[1].mock.calls[0]?.[0],
-        spies[2].mock.calls[0]?.[0],
+      const spiesCallOrder = [
+        spies[0].mock.invocationCallOrder[0],
+        spies[1].mock.invocationCallOrder[0],
+        spies[2].mock.invocationCallOrder[0],
       ];
 
-      expect(spiesCallTimes[2]).toBeLessThan(spiesCallTimes[1]);
-      expect(spiesCallTimes[1]).toBeLessThan(spiesCallTimes[0]);
+      expect(spiesCallOrder[2]).toBeLessThan(spiesCallOrder[1]!);
+      expect(spiesCallOrder[1]).toBeLessThan(spiesCallOrder[0]!);
     });
 
     test("when a route is registered to only run 1 time it is removed after running once", async () => {

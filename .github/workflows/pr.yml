@@ -18,6 +18,8 @@ jobs:
     name: 🐥 Canary release
     needs:
       - build_and_test
+    # Needs repository secrets, which aren't available to pull requests from forks or Dependabot
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,6 +65,8 @@ jobs:
 
       - name: Comment canary releases back to PR
         if: ${{ steps.release_status.outputs.has-changeset == 'true' }}
+        # A failed comment shouldn't block the pull request
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.COMMENTS_GH_TOKEN }}
           PR_NUMBER: ${{ github.event.number }}
@@ -70,6 +74,8 @@ jobs:
 
   build_and_deploy_docs:
     name: 📖 Build and deploy docs
+    # Needs repository secrets, which aren't available to pull requests from forks or Dependabot
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -106,6 +112,8 @@ jobs:
           command: pages deploy ./sites/api-reference.mockybalboa.com/docs --project-name=mocky-balboa-api-reference
 
       - name: Comment docs deployment preview
+        # A failed comment shouldn't block the pull request
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.COMMENTS_GH_TOKEN }}
           PR_NUMBER: ${{ github.event.number }}
@@ -116,9 +124,23 @@ jobs:
   pr_checks_passed:
     name: ✅ PR checks passed
     needs:
+      - build_and_test
       - canary_release
       - build_and_deploy_docs
+    # Always run so this required check reports a result: skipped jobs (fork and Dependabot pull
+    # requests) count as passing, failed or cancelled jobs fail it
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - run: echo "PR checks passed"
+      - name: Check required jobs
+        run: |
+          echo "Job results: $RESULTS"
+          if [ "$FAILED" = "true" ]; then
+            echo "One or more required jobs failed or were cancelled"
+            exit 1
+          fi
+          echo "PR checks passed"
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
